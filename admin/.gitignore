@@ -1,0 +1,3 @@
+# Set while dependencies are broken (see server.py)
+.deps-broken
+__pycache__/

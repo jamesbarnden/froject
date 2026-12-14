@@ -24,6 +24,7 @@ open http://localhost:2368/ghost
 | [TAILSCALE_SETUP.md](TAILSCALE_SETUP.md) | Access Ghost from anywhere |
 | [NETLIFY_STATIC_SITE.md](NETLIFY_STATIC_SITE.md) | Deploy static frontend to Netlify |
 | [CLOUDFLARE_TUNNEL_FOR_GHOST.md](CLOUDFLARE_TUNNEL_FOR_GHOST.md) | Expose Ghost for Netlify builds |
+| [admin/README.md](admin/README.md) | Site admin panel on the Pi (update, preview, deploy) |
 
 ## Static site (Netlify)
 
