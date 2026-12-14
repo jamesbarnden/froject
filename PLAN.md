@@ -84,6 +84,47 @@ Ghost runs locally (via Docker) and only needs to be running when you want to ed
 
 ---
 
+## Next: Automated Ghost backups (spec, ready to implement)
+
+> **Status:** Agreed, not started. Implementation was deferred because it has to be built and tested on the Raspberry Pi, which was not reachable from the machine where this was planned. Any agent can pick this up from this section alone.
+
+### Why
+All site content (posts, pages, images, settings) exists only in Ghost's Docker volumes on the Pi. The static site in `froject-site` is generated from them, so losing them loses the site's source. There is currently no backup.
+
+### Environment facts (verify before relying on them)
+- Everything runs on a **Raspberry Pi**: Ghost + MySQL (this repo's `docker-compose.yml`) and the deploy (`froject-site/publish.sh`).
+- `froject` and `froject-site` are sibling folders on the Pi.
+- Runs **unattended**: nobody watches `publish.sh`. Scripts must never prompt, and must work with a minimal `PATH` (`froject-site/publish.sh` already calls `node` directly instead of `npm` for this reason).
+- The Pi's SD card is small. A **4TB external volume** is attached and should hold anything large. **Its mount path is unknown: ask the user.**
+- Compose services: `ghost` (content at `/var/lib/ghost/content`) and `db` (`mysql:8.0`, database `ghost`, root password in the container's `MYSQL_ROOT_PASSWORD` env var).
+
+### Requirements
+1. New script **`froject/backup.sh`** (bash, `set -euo pipefail`).
+2. Each run creates a fresh folder **`$BACKUP_DIR/YYYY-MM-DD_HHMMSS/`** containing:
+   - `ghost.sql.gz`: run `mysqldump --single-transaction` **inside the `db` container**, using the container's own `MYSQL_ROOT_PASSWORD`. Don't hardcode passwords.
+   - `content.tar.gz`: archive of `/var/lib/ghost/content` taken from the `ghost` container (images, themes, settings). Stream it out with `docker compose exec -T ghost tar ...` so the volume name doesn't matter.
+3. **`BACKUP_DIR`** is read from `froject/.env` (gitignored). Intended value: a new, dedicated folder on the 4TB volume, e.g. `<mount>/froject-backups`. Add `froject/.env.example` documenting it.
+4. **Drive check:** refuse to run (non-zero exit, clear message) if `BACKUP_DIR` is not on a mounted external volume, e.g. by checking `findmnt -T "$BACKUP_DIR"` or `mountpoint` on the drive's mount. If the drive is unplugged, writing to the path would silently fill the SD card.
+5. **Retention: keep the newest 15 backups** and delete older backup folders. Only delete folders matching the timestamp pattern.
+6. Use `docker compose`, falling back to `docker-compose` if the plugin is missing. Use absolute paths.
+7. If either step fails, delete that run's partial folder and exit non-zero. Never leave a half-written backup that looks complete.
+8. **Hook into `froject-site/publish.sh`:** run the backup **first**, before building, while Ghost is guaranteed up. **If the backup fails, abort the publish.** Locate froject via `FROJECT_DIR`, defaulting to `../froject`.
+9. Add a **Restore** section to `froject/README.md`: stop Ghost, load `ghost.sql.gz` into `db`, extract `content.tar.gz` into the `ghost` container's content folder, restart. Test it once against a throwaway copy.
+
+### Acceptance criteria
+- [ ] `./backup.sh` on the Pi produces both files in a new timestamped folder on the external drive.
+- [ ] With the drive unmounted, it exits non-zero and writes nothing to the SD card.
+- [ ] After 16 runs, exactly 15 backup folders remain.
+- [ ] `publish.sh` stops before building if `backup.sh` fails.
+- [ ] A restore from a backup into a fresh Ghost brings back posts and images.
+
+### Caveats (tell the user, don't silently work around)
+- **Same-drive risk:** if Ghost's Docker volumes are also on the 4TB drive, these backups won't survive that drive failing. They protect against bad upgrades, accidental deletion and corruption, not hardware loss. A second copy elsewhere (another disk or cloud) is a possible later step.
+- **Disk usage:** each backup includes every image, and a backup happens on every publish. 15 full copies of the image library can be large, though fine on 4TB. Revisit if the library grows a lot.
+- **Retention covers publishes, not days:** because it runs on every publish, 15 backups may cover only a short period during busy weeks.
+
+---
+
 ## Next: Migrate to Windows PC
 
 See `WINDOWS_SETUP.md` for the full guide. Summary:
@@ -122,7 +163,8 @@ After this, your Windows PC becomes the primary machine for editing and deployin
 - [ ] Set up Tailscale for remote Ghost admin access across devices
 - [ ] Consider a permanent Cloudflare Tunnel for automated Netlify builds
 - [ ] Set up Ghost webhook to auto-trigger Netlify rebuild on publish
-- [ ] Automate backups of Ghost content (JSON export + images)
+- [ ] Automate backups of Ghost content: see **Next: Automated Ghost backups** above for the agreed spec
+- [ ] Move Docker's storage off the Pi's SD card: Docker keeps volumes in `/var/lib/docker` by default, which is on the SD card. Move Docker's `data-root` (or bind-mount the Ghost/MySQL volumes) to the 4TB external volume.
 
 ### Features to explore
 - [ ] RSS feed for the blog
