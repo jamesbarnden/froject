@@ -1,0 +1,19 @@
+[Unit]
+Description=Froject Site Admin Panel
+After=network.target media-pi-T7.mount
+# The panel, the site and Ghost all live on the T7. Wait for it at boot;
+# if it is missing, keep retrying (below) until it is plugged in.
+Wants=media-pi-T7.mount
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/media/pi/T7/froject/admin
+ExecStart=/usr/bin/python3 /media/pi/T7/froject/admin/server.py
+Restart=on-failure
+RestartSec=10
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=multi-user.target
