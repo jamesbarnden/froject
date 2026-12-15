@@ -5,14 +5,23 @@ services:
     ports:
       - "2368:2368"
     environment:
-      # Use your local IP address here (find it with `ipconfig getifaddr en0`)
-      # For now, localhost works for testing on this machine only
-      url: http://localhost:2368
+      # Settings below come from .env in this folder (copy .env.example).
+      # Ghost's public address: used in links and image URLs. On the Pi this is
+      # its LAN address; froject-site's download script relies on it.
+      url: ${GHOST_URL:-http://localhost:2368}
       database__client: mysql
       database__connection__host: db
       database__connection__user: ghost
       database__connection__password: ghostdbpass
       database__connection__database: ghost
+      # Email (staff invites, password resets) via Gmail SMTP.
+      # MAIL_PASSWORD is a Google *app password*, never the account password.
+      mail__transport: SMTP
+      mail__options__host: smtp.gmail.com
+      mail__options__port: 587
+      mail__options__auth__user: ${MAIL_USER:-}
+      mail__options__auth__pass: ${MAIL_PASSWORD:-}
+      mail__from: ${MAIL_FROM:-}
     volumes:
       - ghost_content:/var/lib/ghost/content
     depends_on:
