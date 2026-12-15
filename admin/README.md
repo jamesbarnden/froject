@@ -17,15 +17,33 @@ A small web panel on the Pi for previewing, updating and deploying the static si
 - Dependencies install with `npm ci --no-bin-links`: the T7 is exFAT and cannot hold symlinks.
 - If an install fails, the panel says "Dependencies broken" and blocks Deploy until **Reinstall dependencies** succeeds.
 
-## Install / update the service (on the Pi)
+## Managing the panel (cheat sheet)
+
+The panel's **Pull latest** button only updates the *site* (`froject-site`).
+The panel's own code lives in **`froject`** and is updated by hand.
+
+All commands run on the Pi (`ssh pi@froggyplus.local`).
+
+| I want to… | Run |
+|---|---|
+| **Update the panel's code** after a change is pushed to `froject` | `cd ~/froject && git pull --ff-only && sudo systemctl restart site-admin` |
+| …and the change touched `site-admin.service` | also run `sudo cp ~/froject/admin/site-admin.service /etc/systemd/system/ && sudo systemctl daemon-reload` **before** the restart |
+| Check it's running | `systemctl status site-admin --no-pager` |
+| See its recent output / errors | `journalctl -u site-admin -n 50 --no-pager` |
+| Restart it | `sudo systemctl restart site-admin` |
+| Roll back to the old panel | see [Roll back](#roll-back-to-the-old-panel) below |
+
+Restarting stops any Preview or Deploy that is running in the panel, so check
+the page first.
+
+## First-time install (already done on 2026-12-15)
 ```bash
-sudo cp /etc/systemd/system/site-admin.service /etc/systemd/system/site-admin.service.bak  # first time only
+sudo cp /etc/systemd/system/site-admin.service /etc/systemd/system/site-admin.service.bak
 sudo cp /media/pi/T7/froject/admin/site-admin.service /etc/systemd/system/site-admin.service
 sudo systemctl daemon-reload
 sudo systemctl restart site-admin
 systemctl status site-admin --no-pager
 ```
-After changing `server.py`, only the last two commands are needed.
 
 ## Roll back to the old panel
 The original copy is kept at `/home/pi/site-admin/server.py`.
