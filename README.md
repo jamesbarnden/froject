@@ -36,3 +36,31 @@ The **froject-site** repo is an Astro frontend that fetches content from this Gh
 - **MySQL** - Database
 - **Docker** - Containerization
 - **Edge theme** - Photography-focused Ghost theme
+
+## Backups and restore
+
+Ghost is backed up nightly at 03:00 by the Pi's homelab backup (`/home/pi/backup.sh`) to `/media/pi/T7/pi-backups/YYYY-MM-DD/`, keeping the newest 7. For what's included, see **Backups** in [PLAN.md](PLAN.md).
+
+### Restore Ghost from a backup (on the Pi)
+
+> Not yet rehearsed: see "Restore drill" in PLAN.md. Restoring overwrites the current posts and images.
+
+```bash
+B=/media/pi/T7/pi-backups/2026-12-15        # pick the backup
+cd ~/froject
+docker compose stop ghost
+
+# 1. Database: replaces Ghost's tables with the backup's
+gunzip -c "$B/databases/ghost_mysql.sql.gz" | docker exec -i froject-db-1 mysql -u ghost -pghostdbpass ghost
+
+# 2. Content (images, themes, settings): extract INTO the Docker volume.
+#    Not onto the T7: it's exFAT and can't hold the theme symlinks.
+V=$(sudo docker volume inspect froject_ghost_content -f '{{.Mountpoint}}')
+sudo tar -C "$V" -xf "$B/app-state/ghost-content.tar"
+
+# 3. Settings, only if ~/froject/.env is missing
+[ -f .env ] || cp "$B/configs/froject/.env" .env
+
+docker compose start ghost
+```
+Resized images (`images/size/`) aren't backed up. Ghost recreates them the first time each one is requested, so the first build after a restore is slower.
